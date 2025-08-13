@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Snake Shop Game</title>
+<style>
+    body {
+        background: #222;
+        color: white;
+        font-family: sans-serif;
+        text-align: center;
+        margin: 0;
+        overflow: hidden;
+    }
+    #gameCanvas {
+        background: #000;
+        display: block;
+        margin: auto;
+        border: 2px solid #0f0;
+    }
+    #shop {
+        background: rgba(0,0,0,0.9);
+        color: white;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn {
+        padding: 10px;
+        background: green;
+        color: white;
+        border: none;
+        cursor: pointer;
+        margin: 5px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Snake Game with Shop 🐍</h1>
+<p>Coins: <span id="coins">0</span> | <button class="btn" onclick="openShop()">Shop</button></p>
+<canvas id="gameCanvas" width="600" height="400"></canvas>
+
+<div id="shop">
+    <h2>Snake Shop</h2>
+    <p>Coins: <span id="shopCoins">0</span></p>
+    <button class="btn" onclick="buySkin()">Buy New Snake Skin (50 coins)</button>
+    <button class="btn" onclick="buyWeapon()">Buy Weapon (100 coins)</button>
+    <button class="btn" onclick="closeShop()">Close</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let box = 20;
+let snake = [{x: 9*box, y: 10*box}];
+let direction;
+let food = {x: Math.floor(Math.random()*29)*box, y: Math.floor(Math.random()*19)*box};
+let obstacles = [];
+let score = 0;
+let coins = parseInt(localStorage.getItem("coins")) || 0;
+let skinColor = localStorage.getItem("skinColor") || "lime";
+let hasWeapon = localStorage.getItem("hasWeapon") === "true";
+document.getElementById("coins").innerText = coins;
+
+// Spawn obstacles
+for(let i=0; i<5; i++){
+    obstacles.push({
+        x: Math.floor(Math.random()*29)*box,
+        y: Math.floor(Math.random()*19)*box
+    });
+}
+
+// Controls
+document.addEventListener("keydown", e => {
+    if(e.keyCode == 37 && direction != "RIGHT") direction = "LEFT";
+    else if(e.keyCode == 38 && direction != "DOWN") direction = "UP";
+    else if(e.keyCode == 39 && direction != "LEFT") direction = "RIGHT";
+    else if(e.keyCode == 40 && direction != "UP") direction = "DOWN";
+    else if(e.keyCode == 32 && hasWeapon) shoot();
+});
+
+function shoot(){
+    // Remove first obstacle in front of snake
+    obstacles = obstacles.filter(o => !(o.x === snake[0].x + box && o.y === snake[0].y));
+}
+
+function draw(){
+    ctx.fillStyle = "black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Draw snake
+    for(let i=0; i<snake.length; i++){
+        ctx.fillStyle = skinColor;
+        ctx.fillRect(snake[i].x, snake[i].y, box, box);
+    }
+
+    // Draw food
+    ctx.fillStyle = "red";
+    ctx.fillRect(food.x, food.y, box, box);
+
+    // Draw obstacles
+    ctx.fillStyle = "gray";
+    for(let o of obstacles){
+        ctx.fillRect(o.x, o.y, box, box);
+    }
+
+    // Old head position
+    let snakeX = snake[0].x;
+    let snakeY = snake[0].y;
+
+    // Direction
+    if(direction == "LEFT") snakeX -= box;
+    if(direction == "UP") snakeY -= box;
+    if(direction == "RIGHT") snakeX += box;
+    if(direction == "DOWN") snakeY += box;
+
+    // If eat food
+    if(snakeX == food.x && snakeY == food.y){
+        score++;
+        coins += 5;
+        localStorage.setItem("coins", coins);
+        document.getElementById("coins").innerText = coins;
+        food = {x: Math.floor(Math.random()*29)*box, y: Math.floor(Math.random()*19)*box};
+    } else {
+        snake.pop();
+    }
+
+    let newHead = {x: snakeX, y: snakeY};
+
+    // Death check
+    if(snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake) || obstacleCollision(newHead)){
+        // Respawn
+        snake = [{x: 9*box, y: 10*box}];
+        direction = null;
+        return;
+    }
+
+    snake.unshift(newHead);
+}
+
+function collision(head, array){
+    for(let i=0; i<array.length; i++){
+        if(head.x == array[i].x && head.y == array[i].y) return true;
+    }
+    return false;
+}
+
+function obstacleCollision(head){
+    for(let o of obstacles){
+        if(head.x == o.x && head.y == o.y) return true;
+    }
+    return false;
+}
+
+function openShop(){
+    document.getElementById("shop").style.display = "flex";
+    document.getElementById("shopCoins").innerText = coins;
+}
+
+function closeShop(){
+    document.getElementById("shop").style.display = "none";
+}
+
+function buySkin(){
+    if(coins >= 50){
+        coins -= 50;
+        skinColor = "#"+Math.floor(Math.random()*16777215).toString(16);
+        localStorage.setItem("skinColor", skinColor);
+        localStorage.setItem("coins", coins);
+        document.getElementById("shopCoins").innerText = coins;
+        document.getElementById("coins").innerText = coins;
+    }
+}
+
+function buyWeapon(){
+    if(coins >= 100){
+        coins -= 100;
+        hasWeapon = true;
+        localStorage.setItem("hasWeapon", true);
+        localStorage.setItem("coins", coins);
+        document.getElementById("shopCoins").innerText = coins;
+        document.getElementById("coins").innerText = coins;
+    }
+}
+
+setInterval(draw, 100);
+</script>
+
+</body>
+</html>
